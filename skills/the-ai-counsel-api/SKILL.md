@@ -158,7 +158,7 @@ opencode-zen:glm-5.1                   → Direct OpenCode Zen (chat/completions
 opencode-go:kimi-k2.5                  → Direct OpenCode Go (chat/completions only, v1; subscription)
 xai-oauth:grok-4                       → xAI SuperGrok (subscription OAuth)
 openai-oauth:gpt-5                     → ChatGPT Plus/Pro (subscription OAuth; Codex Responses)
-github-copilot:gpt-4.1                 → GitHub Copilot (subscription OAuth)
+github-copilot:gpt-4.1                 → GitHub Copilot (subscription OAuth; chat/completions or Responses, chosen per model)
 ```
 
 **Subscription OAuth (device-code login):**

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from typing import Any, Dict, List, Optional
@@ -48,35 +49,47 @@ _COPILOT_FREE_CHAT_BLOCKLIST = frozenset(
 )
 
 
-def _copilot_supports_chat(entry: Dict[str, Any]) -> bool:
-    """True if the model can be called via chat/completions."""
+# Endpoint each model must be called through, learned from the live catalog.
+_TRANSPORT_CHAT = "chat"
+_TRANSPORT_RESPONSES = "responses"
+_MODEL_TRANSPORT: Dict[str, str] = {}
+_catalog_lock = asyncio.Lock()
+
+
+def _copilot_transport(entry: Dict[str, Any]) -> Optional[str]:
+    """Return the endpoint to call the model through, or None if not a text model.
+
+    chat/completions wins when both are offered; newer GPT, Grok, and MAI models
+    are only served through the Responses API.
+    """
     mid = str(entry.get("id") or "").lower()
     # *-auto / *-free-auto are Copilot Auto router aliases — not callable model IDs.
     if mid.endswith("-auto") or mid.endswith("-free-auto") or mid == "auto":
-        return False
+        return None
     if "embedding" in mid:
-        return False
+        return None
 
     caps = entry.get("capabilities")
     if isinstance(caps, dict):
         family = str(caps.get("family") or "").lower()
         if "embedding" in family:
-            return False
+            return None
 
     endpoints = entry.get("supported_endpoints")
     if isinstance(endpoints, list) and endpoints:
         normalized = {str(e).lower().rstrip("/") for e in endpoints}
-        chat_ok = any(
-            e.endswith("chat/completions") or e == "/chat/completions" for e in normalized
-        )
-        if not chat_ok:
-            return False
-    return True
+        if any(e.endswith("chat/completions") for e in normalized):
+            return _TRANSPORT_CHAT
+        # Exact match: "ws:/responses" is the WebSocket variant.
+        if normalized & {"/responses", "/v1/responses"}:
+            return _TRANSPORT_RESPONSES
+        return None
+    return _TRANSPORT_CHAT
 
 
 def _copilot_model_allowed(entry: Dict[str, Any], *, is_free_plan: bool) -> bool:
     """Return True if this account may manually select the model for chat."""
-    if not _copilot_supports_chat(entry):
+    if _copilot_transport(entry) is None:
         return False
     mid = str(entry.get("id") or "").lower()
     if is_free_plan and mid in _COPILOT_FREE_CHAT_BLOCKLIST:
@@ -113,6 +126,112 @@ def _friendly_copilot_error(status_code: int, body: str) -> str:
             "(labeled · Free when included). Premium models need Copilot Pro+."
         )
     return f"Copilot API error: {status_code} - {body}"
+
+
+def _copilot_headers(token: str) -> Dict[str, str]:
+    return {
+        "Authorization": f"Bearer {token}",
+        "Content-Type": "application/json",
+        "Editor-Version": EDITOR_VERSION,
+    }
+
+
+async def _fetch_copilot_catalog(token: str) -> Optional[List[Any]]:
+    """Fetch the raw model catalog and remember which endpoint each model needs."""
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        response = await client.get(
+            f"{COPILOT_BASE}/models", headers=_copilot_headers(token)
+        )
+    if response.status_code != 200:
+        return None
+    data = response.json()
+    rows = data.get("data") if isinstance(data, dict) else data
+    if not isinstance(rows, list):
+        return None
+    for row in rows:
+        if isinstance(row, dict) and row.get("id"):
+            _MODEL_TRANSPORT[str(row["id"])] = _copilot_transport(row) or _TRANSPORT_CHAT
+    return rows
+
+
+async def _resolve_transport(model: str, token: str) -> str:
+    """Look up a model's endpoint, loading the catalog if it is not known yet.
+
+    Saved councils can be queried after a restart before any model list request.
+    """
+    if model not in _MODEL_TRANSPORT:
+        async with _catalog_lock:
+            if model not in _MODEL_TRANSPORT:
+                try:
+                    if await _fetch_copilot_catalog(token) is not None:
+                        # Not in the catalog: don't refetch on every query.
+                        _MODEL_TRANSPORT.setdefault(model, _TRANSPORT_CHAT)
+                except Exception:
+                    logger.exception("Failed to look up Copilot model endpoint")
+    return _MODEL_TRANSPORT.get(model, _TRANSPORT_CHAT)
+
+
+def _build_responses_payload(model: str, messages: List[Dict[str, str]]) -> Dict[str, Any]:
+    """Convert chat messages to a Responses API request.
+
+    Temperature is left out because reasoning models reject it.
+    """
+    instructions: List[str] = []
+    items: List[Dict[str, str]] = []
+    for msg in messages:
+        role = msg.get("role") or "user"
+        content = msg.get("content") or ""
+        if role == "system":
+            instructions.append(content)
+        else:
+            items.append(
+                {"role": "assistant" if role == "assistant" else "user", "content": content}
+            )
+    payload: Dict[str, Any] = {"model": model, "input": items, "store": False}
+    if instructions:
+        payload["instructions"] = "\n\n".join(instructions)
+    return payload
+
+
+def _responses_usage(usage: Any) -> Optional[Dict[str, Any]]:
+    """Rename Responses usage fields to the chat/completions names costs.py reads."""
+    if not isinstance(usage, dict):
+        return None
+    return {
+        "prompt_tokens": usage.get("input_tokens"),
+        "completion_tokens": usage.get("output_tokens"),
+        "total_tokens": usage.get("total_tokens"),
+        "prompt_tokens_details": usage.get("input_tokens_details") or {},
+        "completion_tokens_details": usage.get("output_tokens_details") or {},
+    }
+
+
+def _parse_responses_result(data: Dict[str, Any]) -> Dict[str, Any]:
+    """Convert a Responses API body to the provider result shape."""
+    parts: List[str] = []
+    for item in data.get("output") or []:
+        # Skip reasoning items so hidden thinking never reaches the answer.
+        if not isinstance(item, dict) or item.get("type") != "message":
+            continue
+        for part in item.get("content") or []:
+            if not isinstance(part, dict):
+                continue
+            if part.get("type") == "output_text":
+                parts.append(str(part.get("text") or ""))
+            elif part.get("type") == "refusal":
+                parts.append(str(part.get("refusal") or ""))
+    content = "".join(parts)
+    usage = _responses_usage(data.get("usage"))
+    if data.get("status") == "failed" or not content:
+        detail = (data.get("error") or {}).get("message") or (
+            data.get("incomplete_details") or {}
+        ).get("reason")
+        return {
+            "error": True,
+            "error_message": "Copilot returned no answer" + (f": {detail}" if detail else ""),
+            "usage": usage,
+        }
+    return {"content": content, "usage": usage, "error": False}
 
 
 def _is_copilot_free_model(entry: Dict[str, Any]) -> bool:
@@ -209,20 +328,22 @@ class GitHubCopilotProvider(LLMProvider):
 
         model = model_id.removeprefix("github-copilot:")
         try:
-            async with httpx.AsyncClient(timeout=timeout) as client:
+            use_responses = await _resolve_transport(model, token) == _TRANSPORT_RESPONSES
+            if use_responses:
+                path = "/responses"
+                payload = _build_responses_payload(model, messages)
+            else:
+                path = "/chat/completions"
                 payload = add_temperature_if_supported(
                     {"model": model, "messages": messages},
                     model,
                     "github-copilot",
                     temperature,
                 )
+            async with httpx.AsyncClient(timeout=timeout) as client:
                 response = await client.post(
-                    f"{COPILOT_BASE}/chat/completions",
-                    headers={
-                        "Authorization": f"Bearer {token}",
-                        "Content-Type": "application/json",
-                        "Editor-Version": EDITOR_VERSION,
-                    },
+                    f"{COPILOT_BASE}{path}",
+                    headers=_copilot_headers(token),
                     json=payload,
                 )
                 if response.status_code != 200:
@@ -233,6 +354,8 @@ class GitHubCopilotProvider(LLMProvider):
                         ),
                     }
                 data = response.json()
+                if use_responses:
+                    return _parse_responses_result(data)
                 content = data["choices"][0]["message"]["content"]
                 return {"content": content, "usage": data.get("usage"), "error": False}
         except Exception as e:
@@ -245,21 +368,11 @@ class GitHubCopilotProvider(LLMProvider):
         is_free_plan = bool(account and account.get("is_free_plan"))
         try:
             token = await get_valid_access_token("github-copilot")
-            async with httpx.AsyncClient(timeout=15.0) as client:
-                response = await client.get(
-                    f"{COPILOT_BASE}/models",
-                    headers={
-                        "Authorization": f"Bearer {token}",
-                        "Editor-Version": EDITOR_VERSION,
-                    },
-                )
-                if response.status_code == 200:
-                    data = response.json()
-                    rows = data.get("data") if isinstance(data, dict) else data
-                    if isinstance(rows, list):
-                        models = _normalize_copilot_models(rows, is_free_plan=is_free_plan)
-                        if models:
-                            return models
+            rows = await _fetch_copilot_catalog(token)
+            if rows:
+                models = _normalize_copilot_models(rows, is_free_plan=is_free_plan)
+                if models:
+                    return models
         except Exception:
             logger.exception("Failed to list Copilot models")
         # Free fallback seeds; paid keeps seeds too if catalog empty.

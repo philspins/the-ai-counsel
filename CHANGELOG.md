@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- GitHub Copilot models that are only served through the Responses API (current GPT, Grok, and MAI models) now appear in the model pickers and can be used in Council and Advisors. Temperature settings do not apply to these models.
+
 ## [0.16.2] - 2026-12-22
 
 ### Added
