@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - GitHub Copilot models that are only served through the Responses API (current GPT, Grok, and MAI models) now appear in the model pickers and can be used in Council and Advisors. Temperature settings do not apply to these models.
 
+### Fixed
+- Grok 4.7 through GitHub Copilot no longer times out on long prompts. It now runs at low reasoning effort.
+
 ## [0.16.2] - 2026-12-22
 
 ### Added

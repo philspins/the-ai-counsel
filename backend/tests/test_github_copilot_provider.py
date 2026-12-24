@@ -255,3 +255,10 @@ async def test_responses_http_error_is_reported(copilot_api):
     result = await GitHubCopilotProvider().query("github-copilot:gpt-new", MESSAGES)
     assert result["error"] is True
     assert "429" in result["error_message"]
+
+
+def test_only_slow_reasoning_models_get_an_effort_override():
+    grok = github_copilot._build_responses_payload("grok-4.7", MESSAGES)
+    other = github_copilot._build_responses_payload("gpt-new", MESSAGES)
+    assert grok["reasoning"] == {"effort": "low"}
+    assert "reasoning" not in other

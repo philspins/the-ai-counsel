@@ -55,6 +55,11 @@ _TRANSPORT_RESPONSES = "responses"
 _MODEL_TRANSPORT: Dict[str, str] = {}
 _catalog_lock = asyncio.Lock()
 
+# Models whose default reasoning effort is too slow for a council round. On a
+# 20k-token review, grok-4.7 gave no answer within 400s at its default or at
+# "medium", but finished in about 130s at "low". Others keep their own default.
+_REASONING_EFFORT = {"grok-4.7": "low"}
+
 
 def _copilot_transport(entry: Dict[str, Any]) -> Optional[str]:
     """Return the endpoint to call the model through, or None if not a text model.
@@ -190,6 +195,9 @@ def _build_responses_payload(model: str, messages: List[Dict[str, str]]) -> Dict
     payload: Dict[str, Any] = {"model": model, "input": items, "store": False}
     if instructions:
         payload["instructions"] = "\n\n".join(instructions)
+    effort = _REASONING_EFFORT.get(model)
+    if effort:
+        payload["reasoning"] = {"effort": effort}
     return payload
 
 
