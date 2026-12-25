@@ -305,3 +305,43 @@ async def test_run_model_preflight_returns_user_facing_error_message():
 
     assert "openrouter:bad-model" in message
     assert "401" in message
+
+
+EIGHT_ADVISORS = [
+    "skeptic", "pragmatist", "innovator", "historian",
+    "ethicist", "analyst", "contrarian", "strategist",
+]
+
+
+def _post_debate(persona_ids, tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "DATA_DIR", str(tmp_path))
+    storage.create_conversation("conv-size", mode="advisors")
+    captured = {}
+
+    async def fake_debate(**kwargs):
+        captured["persona_ids"] = kwargs["persona_ids"]
+        yield {"type": "advisor_error", "message": "stop here"}
+
+    with patch("backend.main.generate_conversation_title", new_callable=AsyncMock, return_value="Sized"), \
+            patch("backend.main.run_debate", side_effect=fake_debate), \
+            TestClient(app) as client:
+        response = client.post(
+            "/api/conversations/conv-size/debate/stream",
+            json={"question": "Test?", "persona_ids": persona_ids, "default_model": "openai:gpt-4.1", "max_rounds": 3},
+        )
+    return response, captured
+
+
+def test_debate_stream_accepts_eight_advisors(tmp_path, monkeypatch):
+    response, captured = _post_debate(EIGHT_ADVISORS, tmp_path, monkeypatch)
+
+    assert response.status_code == 200
+    assert captured["persona_ids"] == EIGHT_ADVISORS
+
+
+def test_debate_stream_rejects_nine_advisors(tmp_path, monkeypatch):
+    response, captured = _post_debate([*EIGHT_ADVISORS, "humanist"], tmp_path, monkeypatch)
+
+    assert response.status_code == 400
+    assert "Maximum 8 advisors" in response.json()["detail"]
+    assert captured == {}

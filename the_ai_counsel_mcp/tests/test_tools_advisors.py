@@ -379,10 +379,10 @@ async def test_run_advisor_debate_too_few_personas(server):
 async def test_run_advisor_debate_too_many_personas(server):
     result = await server.call_tool("advisor_debate", {
         "question": "Test?",
-        "persona_ids": ["skeptic", "pragmatist", "innovator", "historian", "ethicist"],
+        "persona_ids": [f"persona-{i}" for i in range(9)],
     })
     text = get_text(result)
-    assert "at most 4" in text.lower()
+    assert "at most 8" in text.lower()
 
 
 @pytest.mark.asyncio

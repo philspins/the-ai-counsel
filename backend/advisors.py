@@ -237,7 +237,7 @@ async def run_debate(
 
     Args:
         question: The question to debate
-        persona_ids: List of persona IDs to participate (2-4)
+        persona_ids: List of persona IDs to participate (2-8)
         model_assignments: Optional per-persona model mapping
         default_model: Fallback model for all personas
         max_rounds: Maximum debate rounds (3-10)

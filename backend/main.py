@@ -31,6 +31,7 @@ from .settings import (
     Settings,
     DEFAULT_COUNCIL_MODELS,
     DEFAULT_CHAIRMAN_MODEL,
+    MAX_ADVISORS,
     PROMPT_DEFAULTS,
     VALID_FONT_SIZES,
 )
@@ -1376,8 +1377,8 @@ async def start_debate_stream(conversation_id: str, body: StartDebateRequest, re
 
     if len(body.persona_ids) < 2:
         raise HTTPException(status_code=400, detail="At least 2 advisors required")
-    if len(body.persona_ids) > 4:
-        raise HTTPException(status_code=400, detail="Maximum 4 advisors allowed")
+    if len(body.persona_ids) > MAX_ADVISORS:
+        raise HTTPException(status_code=400, detail=f"Maximum {MAX_ADVISORS} advisors allowed")
     if body.max_rounds < 3 or body.max_rounds > 10:
         raise HTTPException(status_code=400, detail="Rounds must be between 3 and 10")
 

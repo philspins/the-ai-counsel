@@ -485,7 +485,7 @@ export default {
   "Select at least one advisor above to assign models.": "請先在上方至少選擇一位顧問，再指派模型。",
   "Verdict / Tiebreaker": "裁決／決勝模型",
   "Choose Advisors": "選擇顧問",
-  "{count} / 4 selected": "已選 {count} / 4 位",
+  "{count} / {max} selected": "已選 {count} / {max} 位",
   "Use Recommended Panel": "使用推薦顧問組合",
   "Loading advisors...": "正在載入顧問⋯",
   "Edit persona": "編輯角色",

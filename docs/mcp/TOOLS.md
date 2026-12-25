@@ -153,7 +153,7 @@ Run a multi-round advisor debate with named personas.
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `question` | string | Yes | Debate topic |
-| `persona_ids` | string[] | Yes | 2–4 persona IDs returned by `personas` (built-in or custom) |
+| `persona_ids` | string[] | Yes | 2–8 persona IDs returned by `personas` (built-in or custom) |
 | `default_model` | string | No | Default model for all personas |
 | `model_assignments` | object | No | Per-persona model overrides |
 | `max_rounds` | integer | No | 3–10 (default 3) |
@@ -273,7 +273,7 @@ Manage advisor defaults and presets.
 | `temperature` | float | `update` | Advisor temperature |
 | `default_rounds` | integer | `update`, `save_preset` | 3–10 |
 | `preset_name` | string | `save_preset` | Display name |
-| `persona_ids` | string[] | `save_preset` | 2–4 personas |
+| `persona_ids` | string[] | `save_preset` | 2–8 personas |
 | `mode` | string | `save_preset` | `simple` or `advanced` |
 | `model_assignments` | object | `save_preset` | Per-persona models |
 | `max_rounds` | integer | `save_preset` | 3–10 |

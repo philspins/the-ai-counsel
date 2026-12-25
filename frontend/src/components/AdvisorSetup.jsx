@@ -11,6 +11,8 @@ const RECOMMENDED_PERSONA_IDS = ['skeptic', 'pragmatist', 'innovator'];
 const MIN_ROUNDS = 3;
 const MAX_ROUNDS = 10;
 const MAX_PRESETS = 20;
+// Keep in sync with MAX_ADVISORS in backend/settings.py.
+const MAX_ADVISORS = 8;
 
 function clampRounds(value, fallback = MIN_ROUNDS) {
   const rounds = typeof value === 'number' ? value : fallback;
@@ -274,7 +276,7 @@ export default function AdvisorSetup({
 
         const defaultPreset = loadedPresets.find((p) => p.is_default) || null;
         if (defaultPreset) {
-          const personaIds = (defaultPreset.persona_ids || []).slice(0, 4);
+          const personaIds = (defaultPreset.persona_ids || []).slice(0, MAX_ADVISORS);
           const mode = normalizePresetMode(defaultPreset.mode);
           if (defaultPreset.default_model) {
             initialModel = defaultPreset.default_model;
@@ -329,7 +331,7 @@ export default function AdvisorSetup({
       if (prev.includes(id)) {
         return prev.filter((x) => x !== id);
       }
-      if (prev.length >= 4) return prev; // max 4
+      if (prev.length >= MAX_ADVISORS) return prev;
       return [...prev, id];
     });
   };
@@ -393,7 +395,7 @@ export default function AdvisorSetup({
   };
 
   const applyPresetToForm = useCallback((preset, { markClean = true, touchLastUsed = true } = {}) => {
-    const personaIds = (preset.persona_ids || []).slice(0, 4);
+    const personaIds = (preset.persona_ids || []).slice(0, MAX_ADVISORS);
     const mode = normalizePresetMode(preset.mode);
     const nextModel = preset.default_model || chosenModel;
     const nextTiebreaker = preset.tiebreaker_model || preset.default_model || tiebreakerModel;
@@ -1010,7 +1012,7 @@ export default function AdvisorSetup({
           <span className="advisor-setup__section-label">{t('Choose Advisors')}</span>
           <div className="advisor-setup__section-header-right">
             <span className={`advisor-setup__count-badge ${selectedCount >= 2 ? 'advisor-setup__count-badge--valid' : ''}`}>
-              {t('{count} / 4 selected', { count: selectedCount })}
+              {t('{count} / {max} selected', { count: selectedCount, max: MAX_ADVISORS })}
             </span>
             <span className={`advisor-setup__chevron ${personasExpanded ? '' : 'advisor-setup__chevron--collapsed'}`}>
               ›
@@ -1043,8 +1045,8 @@ export default function AdvisorSetup({
                     <div
                       key={persona.id}
                       role="button"
-                      tabIndex={!selected && selectedCount >= 4 ? -1 : 0}
-                      className={`advisor-setup__persona-card ${selected ? 'advisor-setup__persona-card--selected' : ''} ${!selected && selectedCount >= 4 ? 'advisor-setup__persona-card--disabled' : ''} ${persona.is_customized ? 'advisor-setup__persona-card--customized' : ''}`}
+                      tabIndex={!selected && selectedCount >= MAX_ADVISORS ? -1 : 0}
+                      className={`advisor-setup__persona-card ${selected ? 'advisor-setup__persona-card--selected' : ''} ${!selected && selectedCount >= MAX_ADVISORS ? 'advisor-setup__persona-card--disabled' : ''} ${persona.is_customized ? 'advisor-setup__persona-card--customized' : ''}`}
                       onClick={() => togglePersona(persona.id)}
                       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); togglePersona(persona.id); } }}
                       style={selected ? { '--persona-color': persona.color } : {}}

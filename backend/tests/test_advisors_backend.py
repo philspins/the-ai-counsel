@@ -286,6 +286,30 @@ async def test_run_debate_tiebreaker_skipped_for_three_personas():
 
 
 @pytest.mark.asyncio
+async def test_run_debate_eight_advisors_all_speak_every_round():
+    persona_ids = [
+        "skeptic", "pragmatist", "innovator", "historian",
+        "ethicist", "analyst", "contrarian", "strategist",
+    ]
+    responses = {pid: ("No. CONSENSUS_SCORE: 2", None) for pid in persona_ids}
+    with patch("backend.advisors._query_advisor", side_effect=_make_query_advisor(responses)):
+        with patch("backend.advisors._query_neutral", new_callable=AsyncMock) as mock_neutral:
+            mock_neutral.return_value = {"model": DEFAULT_MODEL, "content": "Verdict", "error": None}
+            events = await _collect_events(run_debate(
+                question="Test?",
+                persona_ids=persona_ids,
+                default_model=DEFAULT_MODEL,
+                max_rounds=3,
+            ))
+
+    rounds = [e["data"] for e in events if e["type"] == "advisor_round_complete"]
+    assert len(rounds) == 3
+    for round_data in rounds:
+        assert {r["persona_id"] for r in round_data["responses"]} == set(persona_ids)
+    assert events[-1]["type"] == "advisor_complete"
+
+
+@pytest.mark.asyncio
 async def test_run_debate_one_advisor_error_round_still_completes():
     """One persona errors per round; others succeed. Round still emits round_complete."""
     async def flaky_advisor(pid, prompt, personas_map, model_assignments, default_model, temperature):

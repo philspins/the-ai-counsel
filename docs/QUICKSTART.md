@@ -101,7 +101,7 @@ Watch as:
 1. Click **+ New Advisors** in the sidebar
 2. Type a question or a decision to debate (e.g., "Should we rewrite our backend in Go?")
 3. Configure the debate options:
-   - Select 2 to 4 advisor personas (Skeptic, Strategist, Ethicist, etc.), or create your own with **+ Add Advisor**
+   - Select 2 to 8 advisor personas (Skeptic, Strategist, Ethicist, etc.), or create your own with **+ Add Advisor**
    - Set the number of back-and-forth rounds (3 to 10)
    - Choose a default model or assign specific models to individual personas — models from all **enabled** providers appear here
    - *(Optional)* Save your lineup as a **preset** from Model Assignment (personas, models, rounds, web search — not the debate question)

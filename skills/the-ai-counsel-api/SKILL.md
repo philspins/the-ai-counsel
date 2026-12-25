@@ -64,7 +64,7 @@ Use MCP when your tool list includes any of these **10 tools** (server may appea
 |------|-----------------|
 | `council_deliberate` | `stage1`, `stage2`, `stage3`, `full` |
 | `model_chat` | `quick`, `multi_turn` |
-| `advisor_debate` | Direct params: `question`, `persona_ids` (2–4), optional `max_rounds`, models |
+| `advisor_debate` | Direct params: `question`, `persona_ids` (2–8), optional `max_rounds`, models |
 | `run_iterative_debate` | Direct params: `query`, optional `debate_rounds` (1–5), `critique_mode` (`freeform`/`paragraph`/`claim`), `auto_converge` (bool), `convergence_threshold` (1–3), `web_search`, `models` |
 | `council_settings` | `get`, `update` (members/chairman/temps/mode/prompts/provider toggles/**debate config**), `list_presets`, `save_preset`, `delete_preset`, `set_default_preset` |
 | `advisor_settings` | Same preset actions + `get`, `update` |
@@ -878,7 +878,7 @@ import asyncio, httpx, json
 
 async def run_advisor_debate(
     question: str,
-    persona_ids: list[str],           # 2-4 required
+    persona_ids: list[str],           # 2-8 required
     default_model: str,
     max_rounds: int = 3,
     search_provider: str | None = None,
@@ -926,7 +926,7 @@ print("Verdict:", result["verdict"]["content"])
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `question` | string | Yes | — | The topic to debate |
-| `persona_ids` | array | Yes | — | 2–4 persona IDs |
+| `persona_ids` | array | Yes | — | 2–8 persona IDs |
 | `default_model` | string | No | `advisor_default_model` setting | Model for all advisors |
 | `model_assignments` | object | No | — | Per-persona overrides: `{"skeptic": "openai:gpt-4.1"}` |
 | `max_rounds` | integer | No | `advisor_default_rounds` setting | Number of rounds (3–10) |

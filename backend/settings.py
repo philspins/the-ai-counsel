@@ -228,6 +228,8 @@ PROMPT_DEFAULTS = {
 MAX_ADVISOR_PRESETS = 20
 MAX_COUNCIL_PRESETS = 20
 MAX_COUNCIL_MEMBERS = 8
+# Keep in sync with MAX_ADVISORS in AdvisorSetup.jsx and the_ai_counsel_mcp/tools/advisors.py.
+MAX_ADVISORS = 8
 
 
 def _clamp_advisor_rounds(value: Any, default: int = 3) -> int:

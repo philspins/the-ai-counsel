@@ -9,6 +9,9 @@ from ..client import CouncilClient
 from .. import presets as preset_ops
 from ..stream_buffer import buffer_debate, wrap_with_progress
 
+# Keep in sync with MAX_ADVISORS in backend/settings.py.
+MAX_ADVISORS = 8
+
 BUILTIN_PERSONA_IDS = (
     "skeptic, pragmatist, innovator, historian, ethicist, analyst, contrarian, "
     "strategist, humanist, risk-assessor, comedian, economist"
@@ -20,7 +23,7 @@ def register(server: Any, base_url: str) -> None:
 
     @server.tool(description=(
         "Run a named-persona advisor debate for decisions, risks, strategy, or tradeoffs. "
-        "Requires question + 2-4 persona_ids from the personas list, including custom personas. Optional: default_model, "
+        "Requires question + 2-8 persona_ids from the personas list, including custom personas. Optional: default_model, "
         "model_assignments, max_rounds (3-10), search_provider. Results include "
         "usage/cost details, word-limit warnings, and a cost_report."
     ))
@@ -35,8 +38,8 @@ def register(server: Any, base_url: str) -> None:
     ) -> str:
         if len(persona_ids) < 2:
             return "Error: at least 2 persona_ids are required."
-        if len(persona_ids) > 4:
-            return "Error: at most 4 persona_ids are supported."
+        if len(persona_ids) > MAX_ADVISORS:
+            return f"Error: at most {MAX_ADVISORS} persona_ids are supported."
         if not 3 <= max_rounds <= 10:
             return "Error: max_rounds must be between 3 and 10."
 
@@ -67,7 +70,7 @@ def register(server: Any, base_url: str) -> None:
     @server.tool(description=(
         "Manage advisor configuration. action: 'get', 'update', 'list_presets', "
         "'save_preset', 'delete_preset', 'set_default_preset'. "
-        "save_preset requires preset_name + persona_ids (2-4)."
+        "save_preset requires preset_name + persona_ids (2-8)."
     ))
     async def advisor_settings(
         action: str,
@@ -110,7 +113,7 @@ def register(server: Any, base_url: str) -> None:
                     if not preset_name:
                         return "Error: preset_name is required for save_preset."
                     if not persona_ids or len(persona_ids) < 2:
-                        return "Error: persona_ids (2-4) required for save_preset."
+                        return "Error: persona_ids (2-8) required for save_preset."
                     saved = await preset_ops.save_advisor_preset(
                         client,
                         name=preset_name,
