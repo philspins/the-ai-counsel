@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Grok 4.7 through GitHub Copilot no longer times out on long prompts. It now runs at low reasoning effort.
+- Saved advisor presets keep up to 8 advisors. They were cut to the first 4 when saved.
 
 ## [0.16.2] - 2026-12-22
 

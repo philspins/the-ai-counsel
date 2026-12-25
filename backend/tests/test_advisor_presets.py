@@ -41,6 +41,17 @@ def test_normalize_advisor_presets_validates_and_limits():
     assert normalized[1]["is_default"] is False
 
 
+def test_normalize_advisor_presets_keeps_up_to_eight_advisors():
+    from backend.settings import MAX_ADVISORS, _normalize_advisor_presets
+
+    persona_ids = [f"persona-{i}" for i in range(MAX_ADVISORS + 1)]
+    raw = [{"id": "big", "name": "Big Group", "persona_ids": persona_ids}]
+
+    normalized = _normalize_advisor_presets(raw)
+
+    assert normalized[0]["persona_ids"] == persona_ids[:8]
+
+
 def test_settings_loader_normalizes_advisor_presets(tmp_path, monkeypatch):
     from backend import settings as settings_module
 

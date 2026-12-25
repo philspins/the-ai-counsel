@@ -258,7 +258,7 @@ def _normalize_advisor_presets(raw_presets: Any) -> List[Dict[str, Any]]:
             str(pid).strip()
             for pid in (item.get("persona_ids") if isinstance(item.get("persona_ids"), list) else [])
             if str(pid).strip()
-        ][:4]
+        ][:MAX_ADVISORS]
 
         mode = item.get("mode", "simple")
         if mode not in ("simple", "advanced"):
